@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Focus Tracker - Build Your Attention Span</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        * {
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+
+        body {
+            background: linear-gradient(135deg, #f5f7fa 0%, #e9ecef 100%);
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            min-height: 100vh;
+        }
+
+        .glass {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .focus-card {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            border-radius: 16px;
+        }
+
+        .focus-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 30px rgba(59, 130, 246, 0.1);
+        }
+
+        .timer-circle {
+            width: 280px;
+            height: 280px;
+            background: conic-gradient(
+                #3b82f6 0deg,
+                #3b82f6 var(--progress),
+                #e5e7eb var(--progress),
+                #e5e7eb 360deg
+            );
+            animation: pulse-ring 2s ease-in-out infinite;
+        }
+
+        @keyframes pulse-ring {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.7); }
+            50% { box-shadow: 0 0 0 20px rgba(59, 130, 246, 0); }
+        }
+
+        .timer-active .timer-circle {
+            animation: pulse-ring 2s ease-in-out infinite;
+        }
+
+        .progress-bar {
+            background: linear-gradient(90deg, #3b82f6 0%, #6366f1 100%);
+            border-radius: 8px;
+            height: 8px;
+            overflow: hidden;
+        }
+
+        .fade-in {
+            animation: fadeIn 0.5s ease-in;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+        }
+
+        .badge-blue {
+            background: #dbeafe;
+            color: #1e40af;
+        }
+
+        .badge-green {
+            background: #dcfce7;
+            color: #166534;
+        }
+
+        .stat-card {
+            background: #f8fafc;
+            border-radius: 12px;
+            padding: 16px;
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 28px;
+            font-weight: 700;
+            color: #3b82f6;
+        }
+
+        .stat-label {
+            font-size: 12px;
+            color: #64748b;
+            margin-top: 4px;
+            font-weight: 500;
+        }
+
+        .break-suggestion {
+            background: linear-gradient(135deg, #fef3c7 0%, #fef08a 100%);
+            border-left: 4px solid #f59e0b;
+            border-radius: 8px;
+            padding: 16px;
+            margin: 12px 0;
+        }
+
+        .personality-option {
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border: 2px solid #e5e7eb;
+            border-radius: 12px;
+            padding: 16px;
+        }
+
+        .personality-option:hover {
+            border-color: #3b82f6;
+            background: #f0f4ff;
+        }
+
+        .personality-option.selected {
+            border-color: #3b82f6;
+            background: #dbeafe;
+        }
+
+        .modal-overlay {
+            background: rgba(0, 0, 0, 0.4);
+            backdrop-filter: blur(4px);
+        }
+
+        .button-primary {
+            background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            padding: 12px 24px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
+        }
+
+        .button-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(59, 130, 246, 0.4);
+        }
+
+        .button-secondary {
+            background: #f1f5f9;
+            color: #334155;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 12px 24px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .button-secondary:hover {
+            background: #e2e8f0;
+        }
+
+        .timer-display {
+            font-size: 64px;
+            font-weight: 700;
+            color: #1e293b;
+            font-variant-numeric: tabular-nums;
+            letter-spacing: 2px;
+        }
+
+        .progress-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #cbd5e1;
+            transition: all 0.3s ease;
+        }
+
+        .progress-dot.active {
+            background: #3b82f6;
+            width: 32px;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body>
+    <div id="app" class="min-h-screen p-4 md:p-8">
+        <!-- Profile Setup Screen -->
+        <div id="profileScreen" class="max-w-2xl mx-auto">
+            <div class="text-center mb-12 fade-in">
+                <h1 class="text-4xl md:text-5xl font-bold text-slate-900 mb-3">Focus Tracker</h1>
+                <p class="text-lg text-slate-600">Build your attention span, one session at a time</p>
+            </div>
+
+            <div class="glass focus-card p-8 mb-8 fade-in">
+                <h2 class="text-2xl font-bold text-slate-900 mb-2">What's Your Focus Profile?</h2>
+                <p class="text-slate-600 mb-8">Help us customize your focus sessions based on your attention patterns</p>
+
+                <div class="space-y-4 mb-8">
+                    <!-- Distracted Profile -->
+                    <div class="personality-option" data-personality="distracted">
+                        <div class="flex items-start justify-between">
+                            <div>
+                                <h3 class="font-bold text-slate-900 mb-2">🪟 Easily Distracted</h3>
+                                <p class="text-sm text-slate-600">You get sidetracked by windows, sounds, or thoughts. Need shorter, frequent breaks.</p>
+                            </div>
+                            <input type="radio" name="personality" value="distracted" class="mt-1">
+                        </div>
+                    </div>
+
+                    <!-- Moderate Profile -->
+                    <div class="personality-option" data-personality="moderate">
+                        <div class="flex items-start justify-between">
+                            <div>
+                                <h3 class="font-bold text-slate-900 mb-2">⚖️ Balanced Focus</h3>
+                                <p class="text-sm text-slate-600">You maintain decent focus but benefit from regular breaks to stay sharp.</p>
+                            </div>
+                            <input type="radio" name="personality" value="moderate" class="mt-1">
+                        </div>
+                    </div>
+
+                    <!-- Deep Focus Profile -->
+                    <div class="personality-option" data-personality="focused">
+                        <div class="flex items-start justify-between">
+                            <div>
+                                <h3 class="font-bold text-slate-900 mb-2">🎯 Deep Focus</h3>
+                                <p class="text-sm text-slate-600">You can sustain long focus sessions. Prefer longer work periods with strategic breaks.</p>
+                            </div>
+                            <input type="radio" name="personality" value="focused" class="mt-1">
+                        </div>
+                    </div>
+
+                    <!-- Hyper-focused Profile -->
+                    <div class="personality-option" data-personality="hyperfocused">
+                        <div class="flex items-start justify-between">
+                            <div>
+                                <h3 class="font-bold text-slate-900 mb-2">⚡ Hyperfocused</h3>
+                                <p class="text-sm text-slate-600">You enter flow states easily. Need gentle reminders to take breaks.</p>
+                            </div>
+                            <input type="radio" name="personality" value="hyperfocused" class="mt-1">
+                        </div>
+                    </div>
+                </div>
+
+                <button class="button-primary w-full py-3 text-lg" id="startBtn" disabled>
+                    Start Tracking →
+                </button>
+            </div>
+        </div>
+
+        <!-- Timer Screen -->
+        <div id="timerScreen" class="hidden max-w-2xl mx-auto">
+            <!-- Header -->
+            <div class="glass focus-card p-6 mb-8 fade-in">
+                <div class="flex items-center justify-between mb-6">
+                    <div>
+                        <h1 class="text-2xl font-bold text-slate-900">Focus Session</h1>
+                        <p id="sessionInfo" class="text-sm text-slate-600 mt-1"></p>
+                    </div>
+                    <div class="text-right">
+                        <div class="badge badge-blue" id="difficultyBadge">Level 1</div>
+                        <div class="stat-label mt-3" id="totalFocusTime">Total: 0 min</div>
+                    </div>
+                </div>
+
+                <!-- Stats -->
+                <div class="grid grid-cols-3 gap-4">
+                    <div class="stat-card">
+                        <div class="stat-value" id="focusMinutes">25</div>
+                        <div class="stat-label">Focus Minutes</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value" id="breakMinutes">5</div>
+                        <div class="stat-label">Break Minutes</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value" id="sessionsCount">0</div>
+                        <div class="stat-label">Sessions</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Timer -->
+            <div class="glass focus-card p-8 mb-8 fade-in text-center timer-active">
+                <div id="timerContainer" class="flex flex-col items-center justify-center mb-8">
+                    <div class="timer-circle rounded-full flex flex-col items-center justify-center" id="timerCircle">
+                        <div class="timer-display" id="timerDisplay">25:00</div>
+                        <div class="text-sm text-slate-600 mt-2" id="timerPhase">Focus Time</div>
+                    </div>
+                </div>
+
+                <!-- Control Buttons -->
+                <div class="flex gap-4 justify-center mb-6">
+                    <button class="button-primary px-8 py-3" id="startPauseBtn">Start</button>
+                    <button class="button-secondary px-8 py-3" id="skipBtn">Skip Break</button>
+                    <button class="button-secondary px-8 py-3" id="resetBtn">Reset</button>
+                </div>
+
+                <!-- Progress -->
+                <div class="mt-8">
+                    <div class="flex justify-between items-center mb-3">
+                        <span class="text-sm font-semibold text-slate-700">Session Progress</span>
+                        <span class="text-sm text-slate-600" id="progressPercentage">0%</span>
+                    </div>
+                    <div class="progress-bar">
+                        <div id="progressFill" class="h-full w-0 transition-all duration-300"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Break Suggestions -->
+            <div class="glass focus-card p-6 fade-in" id="suggestionsContainer" style="display: none;">
+                <h3 class="font-bold text-slate-900 mb-4">💡 Break Suggestions</h3>
+                <div id="breakSuggestions"></div>
+            </div>
+
+            <!-- Session Complete -->
+            <div id="completeModal" class="hidden fixed inset-0 modal-overlay flex items-center justify-center z-50 p-4">
+                <div class="glass focus-card p-8 max-w-md w-full fade-in">
+                    <div class="text-center mb-6">
+                        <div class="text-5xl mb-4">🎉</div>
+                        <h2 class="text-2xl font-bold text-slate-900 mb-2">Session Complete!</h2>
+                        <p class="text-slate-600">Great work on building your focus!</p>
+                    </div>
+
+                    <div class="space-y-4 mb-8">
+                        <div class="stat-card">
+                            <div class="stat-value" id="completeSessionTime">25 min</div>
+                            <div class="stat-label">Focus Time</div>
+                        </div>
+                        <div class="stat-card" id="levelUpCard" style="display: none;">
+                            <div class="stat-value text-green-600">📈</div>
+                            <div class="stat-label">Level Up!</div>
+                        </div>
+                    </div>
+
+                    <div class="flex gap-4">
+                        <button class="button-secondary flex-1 py-3" id="newSessionBtn">New Session</button>
+                        <button class="button-primary flex-1 py-3" id="viewStatsBtn">View Stats</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Stats Screen -->
+        <div id="statsScreen" class="hidden max-w-4xl mx-auto">
+            <div class="glass focus-card p-8 mb-8 fade-in">
+                <div class="flex items-center justify-between mb-8">
+                    <h1 class="text-3xl font-bold text-slate-900">Your Progress</h1>
+                    <button class="button-secondary px-6 py-2" id="backBtn">← Back</button>
+                </div>
+
+                <!-- Overview Stats -->
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+                    <div class="stat-card">
+                        <div class="stat-value" id="totalSessions">0</div>
+                        <div class="stat-label">Total Sessions</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value" id="totalFocus">0h</div>
+                        <div class="stat-label">Focus Time</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value" id="currentLevel">1</div>
+                        <div class="stat-label">Current Level</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value" id="avgFocus">0 min</div>
+                        <div class="stat-label">Average Focus</div>
+                    </div>
+                </div>
+
+                <!-- Difficulty Progression -->
+                <div class="mb-8">
+                    <h3 class="font-bold text-slate-900 mb-4">Difficulty Progression</h3>
+                    <div class="space-y-3">
+                        <div id="progressionChart"></div>
+                    </div>
+                </div>
+
+                <!-- Recent Sessions -->
+                <div>
+                    <h3 class="font-bold text-slate-900 mb-4">Recent Sessions</h3>
+                    <div id="sessionsList" class="space-y-3"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ============ STATE MANAGEMENT ============
+        const state = {
+            personality: null,
+            currentPhase: 'focus',
+            isRunning: false,
+            timeLeft: 0,
+            focusTarget: 0,
+            breakTarget: 0,
+            sessionStartTime: null,
+            sessions: [],
+            currentSession: {
+                startTime: null,
+                focusTime: 0,
+                breakTime: 0,
+                difficulty: 1,
+                personality: null,
+                completedFocusSessions: 0
+            },
+            totalFocusTime: 0,
+        };
+
+        // ============ PERSONALITY PROFILES ============
+        const profiles = {
+            distracted: {
+                initialFocus: 10,
+                initialBreak: 3,
+                focusIncrement: 2,
+                breakIncrement: 1,
+                description: 'Short sessions with frequent breaks'
+            },
+            moderate: {
+                initialFocus: 25,
+                initialBreak: 5,
+                focusIncrement: 5,
+                breakIncrement: 1,
+                description: 'Balanced work and break cycles'
+            },
+            focused: {
+                initialFocus: 45,
+                initialBreak: 10,
+                focusIncrement: 10,
+                breakIncrement: 2,
+                description: 'Longer sessions with substantial breaks'
+            },
+            hyperfocused: {
+                initialFocus: 60,
+                initialBreak: 15,
+                focusIncrement: 15,
+                breakIncrement: 3,
+                description: 'Extended sessions with deliberate breaks'
+            }
+        };
+
+        // ============ BREAK SUGGESTIONS BY PERSONALITY ============
+        const breakSuggestions = {
+            distracted: [
+                '🚶 Take a short walk away from your desk',
+                '💧 Drink a glass of water',
+                '🌬️ Open a window for fresh air',
+                '👁️ Look outside for 2 minutes',
+                '🧘 Do 5 deep breaths'
+            ],
+            moderate: [
+                '🚶 Walk around for 2-3 minutes',
+                '💧 Stay hydrated - drink water',
+                '🌬️ Step outside if possible',
+                '👐 Stretch your arms and shoulders',
+                '📱 Check a quick message'
+            ],
+            focused: [
+                '🏃 Do a quick 5-minute walk',
+                '💪 Light stretching or yoga',
+                '🌳 Go outside for fresh air',
+                '☕ Make a drink and relax',
+                '🧘 Meditate briefly'
+            ],
+            hyperfocused: [
+                '🏃 Jog or do light exercise',
+                '💪 Do 10-15 push-ups or stretches',
+                '🌳 Spend time in nature',
+                '☕ Prepare a nice break snack',
+                '🎵 Listen to your favorite music'
+            ]
+        };
+
+        // ============ DOM ELEMENTS ============
+        const elements = {
+            profileScreen: document.getElementById('profileScreen'),
+            timerScreen: document.getElementById('timerScreen'),
+            statsScreen: document.getElementById('statsScreen'),
+            personalityOptions: document.querySelectorAll('.personality-option'),
+            startBtn: document.getElementById('startBtn'),
+            startPauseBtn: document.getElementById('startPauseBtn'),
+            skipBtn: document.getElementById('skipBtn'),
+            resetBtn: document.getElementById('resetBtn'),
+            timerDisplay: document.getElementById('timerDisplay'),
+            timerPhase: document.getElementById('timerPhase'),
+            timerCircle: document.getElementById('timerCircle'),
+            progressFill: document.getElementById('progressFill'),
+            progressPercentage: document.getElementById('progressPercentage'),
+            focusMinutes: document.getElementById('focusMinutes'),
+            breakMinutes: document.getElementById('breakMinutes'),
+            sessionsCount: document.getElementById('sessionsCount'),
+            difficultyBadge: document.getElementById('difficultyBadge'),
+            sessionInfo: document.getElementById('sessionInfo'),
+            breakSuggestions: document.getElementById('breakSuggestions'),
+            suggestionsContainer: document.getElementById('suggestionsContainer'),
+            completeModal: document.getElementById('completeModal'),
+            newSessionBtn: document.getElementById('newSessionBtn'),
+            viewStatsBtn: document.getElementById('viewStatsBtn'),
+            backBtn: document.getElementById('backBtn'),
+            totalFocusTime: document.getElementById('totalFocusTime'),
+            levelUpCard: document.getElementById('levelUpCard'),
+            completeSessionTime: document.getElementById('completeSessionTime'),
+            totalSessions: document.getElementById('totalSessions'),
+            totalFocus: document.getElementById('totalFocus'),
+            currentLevel: document.getElementById('currentLevel'),
+            avgFocus: document.getElementById('avgFocus'),
+            progressionChart: document.getElementById('progressionChart'),
+            sessionsList: document.getElementById('sessionsList')
+        };
+
+        // ============ INITIALIZATION ============
+        function initPersonalitySelection() {
+            elements.personalityOptions.forEach(option => {
+                option.addEventListener('click', () => {
+                    elements.personalityOptions.forEach(o => o.classList.remove('selected'));
+                    option.classList.add('selected');
+                    option.querySelector('input').checked = true;
+                    state.personality = option.dataset.personality;
+                    elements.startBtn.disabled = false;
+                });
+            });
+
+            elements.startBtn.addEventListener('click', startNewSession);
+        }
+
+        function startNewSession() {
+            state.currentSession = {
+                startTime: Date.now(),
+                focusTime: 0,
+                breakTime: 0,
+                difficulty: 1,
+                personality: state.personality,
+                completedFocusSessions: 0
+            };
+
+            const profile = profiles[state.personality];
+            state.focusTarget = profile.initialFocus;
+            state.breakTarget = profile.initialBreak;
+            state.currentPhase = 'focus';
+            state.timeLeft = state.focusTarget * 60;
+            state.isRunning = false;
+
+            updateTimerDisplay();
+            updateDifficulty();
+            showScreen('timerScreen');
+        }
+
+        // ============ TIMER LOGIC ============
+        let timerInterval = null;
+
+        function startTimer() {
+            if (state.isRunning) return;
+
+            state.isRunning = true;
+            state.sessionStartTime = Date.now();
+            elements.startPauseBtn.textContent = 'Pause';
+            elements.startPauseBtn.classList.add('button-primary');
+            elements.startPauseBtn.classList.remove('button-secondary');
+
+            timerInterval = setInterval(() => {
+                state.timeLeft--;
+
+                if (state.timeLeft <= 0) {
+                    completePhase();
+                    return;
+                }
+
+                updateTimerDisplay();
+            }, 1000);
+        }
+
+        function pauseTimer() {
+            state.isRunning = false;
+            clearInterval(timerInterval);
+            elements.startPauseBtn.textContent = 'Resume';
+            elements.startPauseBtn.classList.remove('button-primary');
+            elements.startPauseBtn.classList.add('button-secondary');
+        }
+
+        function completePhase() {
+            clearInterval(timerInterval);
+            state.isRunning = false;
+
+            if (state.currentPhase === 'focus') {
+                state.currentSession.focusTime += state.focusTarget;
+                state.totalFocusTime += state.focusTarget;
+                state.currentSession.completedFocusSessions++;
+
+                showBreakSuggestions();
+
+                state.currentPhase = 'break';
+                state.timeLeft = state.breakTarget * 60;
+                elements.timerPhase.textContent = 'Break Time';
+                elements.timerPhase.className = 'text-sm text-green-600 mt-2 font-semibold';
+
+                updateTimerDisplay();
+                pauseTimer();
+                elements.startPauseBtn.textContent = 'Start Break';
+            } else {
+                state.currentSession.breakTime += state.breakTarget;
+                checkLevelUp();
+                showCompleteModal();
+            }
+        }
+
+        function checkLevelUp() {
+            const profile = profiles[state.personality];
+            const focusSessionsForLevelUp = 3;
+
+            if (state.currentSession.completedFocusSessions >= focusSessionsForLevelUp) {
+                state.currentSession.difficulty++;
+                state.focusTarget += profile.focusIncrement;
+                state.breakTarget += profile.breakIncrement;
+
+                elements.levelUpCard.style.display = 'block';
+                return true;
+            }
+            return false;
+        }
+
+        function showBreakSuggestions() {
+            const suggestions = breakSuggestions[state.personality];
+            const randomSuggestion = suggestions[Math.floor(Math.random() * suggestions.length)];
+            elements.breakSuggestions.innerHTML = `<p class="text-slate-700">${randomSuggestion}</p>`;
+            elements.suggestionsContainer.style.display = 'block';
+        }
+
+        function updateTimerDisplay() {
+            const minutes = Math.floor(state.timeLeft / 60);
+            const seconds = state.timeLeft % 60;
+            elements.timerDisplay.textContent = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+
+            const targetTime = state.currentPhase === 'focus' ? state.focusTarget * 60 : state.breakTarget * 60;
+            const elapsed = targetTime - state.timeLeft;
+            const percentage = (elapsed / targetTime) * 100;
+            elements.progressFill.style.width = percentage + '%';
+            elements.progressPercentage.textContent = Math.round(percentage) + '%';
+
+            const progressDegrees = (percentage / 100) * 360;
+            elements.timerCircle.style.setProperty('--progress', progressDegrees + 'deg');
+        }
+
+        function updateDifficulty() {
+            elements.focusMinutes.textContent = state.focusTarget;
+            elements.breakMinutes.textContent = state.breakTarget;
+            elements.sessionsCount.textContent = state.currentSession.completedFocusSessions;
+            elements.difficultyBadge.textContent = `Level ${state.currentSession.difficulty}`;
+            elements.totalFocusTime.textContent = `Total: ${Math.floor(state.totalFocusTime / 60)}h ${state.totalFocusTime % 60}m`;
+            elements.sessionInfo.textContent = `${profiles[state.personality].description} • ${state.personality.charAt(0).toUpperCase() + state.personality.slice(1)}`;
+        }
+
+        function skipBreak() {
+            if (state.currentPhase === 'break') {
+                completePhase();
+            }
+        }
+
+        function resetSession() {
+            clearInterval(timerInterval);
+            state.isRunning = false;
+            startNewSession();
+        }
+
+        function showCompleteModal() {
+            elements.levelUpCard.style.display = 'none';
+            elements.completeSessionTime.textContent = `${state.focusTarget} min`;
+
+            if (state.currentSession.completedFocusSessions >= 3) {
+                elements.levelUpCard.style.display = 'block';
+            }
+
+            state.sessions.push({
+                date: new Date().toLocaleDateString(),
+                time: new Date().toLocaleTimeString(),
+                focusTime: state.currentSession.focusTime,
+                breakTime: state.currentSession.breakTime,
+                difficulty: state.currentSession.difficulty,
+                personality: state.personality
+            });
+
+            elements.completeModal.style.display = 'flex';
+        }
+
+        // ============ STATS SCREEN ============
+        function showStats() {
+            updateStatsDisplay();
+            showScreen('statsScreen');
+        }
+
+        function updateStatsDisplay() {
+            elements.totalSessions.textContent = state.sessions.length;
+            
+            const totalMinutes = state.sessions.reduce((sum, s) => sum + s.focusTime, 0);
+            const hours = Math.floor(totalMinutes / 60);
+            const mins = totalMinutes % 60;
+            elements.totalFocus.textContent = hours > 0 ? `${hours}h ${mins}m` : `${mins}m`;
+
+            elements.currentLevel.textContent = state.currentSession.difficulty;
+
+            const avgFocus = state.sessions.length > 0 
+                ? Math.round(state.sessions.reduce((sum, s) => sum + s.focusTime, 0) / state.sessions.length)
+                : 0;
+            elements.avgFocus.textContent = avgFocus + ' min';
+
+            let html = '';
+            const profile = profiles[state.personality];
+            const maxLevel = Math.max(state.currentSession.difficulty, 3);
+            for (let i = 1; i <= maxLevel; i++) {
+                const focusTime = profile.initialFocus + (i - 1) * profile.focusIncrement;
+                const isReached = i <= state.currentSession.difficulty;
+                const isDots = isReached ? 'progress-dot active' : 'progress-dot';
+                html += `<div class="flex items-center gap-4 mb-2">
+                    <div class="w-8 text-sm font-semibold text-slate-600">L${i}</div>
+                    <div class="flex-1 flex items-center gap-2">
+                        <div class="${isDots}"></div>
+                        <span class="text-xs text-slate-600">${focusTime} min focus</span>
+                    </div>
+                </div>`;
+            }
+            elements.progressionChart.innerHTML = html;
+
+            const recentSessions = state.sessions.slice(-5).reverse();
+            let sessionsHtml = '';
+            recentSessions.forEach((session) => {
+                sessionsHtml += `<div class="glass p-4 rounded-lg">
+                    <div class="flex justify-between items-center">
+                        <div>
+                            <div class="font-semibold text-slate-900">${session.date} at ${session.time}</div>
+                            <div class="text-xs text-slate-600">Level ${session.difficulty} • ${session.focusTime} min focus</div>
+                        </div>
+                        <span class="badge badge-blue">Completed</span>
+                    </div>
+                </div>`;
+            });
+            elements.sessionsList.innerHTML = sessionsHtml || '<p class="text-slate-600">No sessions yet</p>';
+        }
+
+        // ============ SCREEN NAVIGATION ============
+        function showScreen(screenName) {
+            elements.profileScreen.classList.add('hidden');
+            elements.timerScreen.classList.add('hidden');
+            elements.statsScreen.classList.add('hidden');
+
+            if (screenName === 'profileScreen') {
+                elements.profileScreen.classList.remove('hidden');
+            } else if (screenName === 'timerScreen') {
+                elements.timerScreen.classList.remove('hidden');
+                updateDifficulty();
+            } else if (screenName === 'statsScreen') {
+                elements.statsScreen.classList.remove('hidden');
+            }
+        }
+
+        // ============ EVENT LISTENERS ============
+        elements.startPauseBtn.addEventListener('click', () => {
+            if (state.isRunning) {
+                pauseTimer();
+            } else {
+                startTimer();
+            }
+        });
+
+        elements.skipBtn.addEventListener('click', skipBreak);
+        elements.resetBtn.addEventListener('click', resetSession);
+
+        elements.newSessionBtn.addEventListener('click', () => {
+            elements.completeModal.style.display = 'none';
+            startNewSession();
+        });
+
+        elements.viewStatsBtn.addEventListener('click', () => {
+            elements.completeModal.style.display = 'none';
+            showStats();
+        });
+
+        elements.backBtn.addEventListener('click', () => {
+            showScreen('timerScreen');
+        });
+
+        // Initialize
+        initPersonalitySelection();
+    </script>
+</body>
+</html>
